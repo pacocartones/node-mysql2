@@ -1,6 +1,5 @@
 // Proof only. Mock server that refuses or drops, and programs that react in different ways.
 'use strict';
-const { spawnSync } = require('child_process');
 const mysql = require('../index.js');
 
 const REGISTER = 0x15;
@@ -153,11 +152,18 @@ if (process.argv[2] === 'one') {
     programs[name]({ host: '127.0.0.1', port, user: 'u', password: '', ssl: false });
   });
 } else {
-  for (const mode of modes) {
-    for (const name of Object.keys(programs)) {
-      const r = spawnSync(process.execPath, [__filename, 'one', mode, name], { encoding: 'utf8', timeout: 15000 });
-      const crash = (r.stderr.match(/^(?:\w*Error|RangeError)[^\n]*/m) || [''])[0];
-      say(`ROW | ${mode} | ${name} | ${r.stdout.trim().split('\n').join('; ')} | exit ${r.status} ${r.signal || ''} | ${crash}`);
-    }
-  }
+  // All cases at once, each in its own process: a row takes at most 4 s.
+  const { execFile } = require('child_process');
+  const rows = modes.flatMap((mode) => Object.keys(programs).map((name) => [mode, name]));
+  Promise.all(
+    rows.map(
+      ([mode, name]) =>
+        new Promise((done) => {
+          execFile(process.execPath, [__filename, 'one', mode, name], { timeout: 20000 }, (err, out, stderr) => {
+            const crash = (stderr.match(/^(?:\w*Error)[^\n]*/m) || [''])[0];
+            done(`ROW | ${mode} | ${name} | ${out.trim().split('\n').join('; ')} | exit ${err ? err.code || err.signal : 0} | ${crash}`);
+          });
+        })
+    )
+  ).then((lines) => lines.forEach((l) => say(l)));
 }
