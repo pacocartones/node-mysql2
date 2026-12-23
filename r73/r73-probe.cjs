@@ -47,6 +47,7 @@ const startServer = (mode) =>
           } else conn.writeOk();
         })
       );
+      conn.on('stmt_prepare', () => reply(() => conn.writeOk()));
       conn.on('quit', () => conn.stream.end());
       conn.on('packet', (_p, known, code) => {
         if (known) return;
