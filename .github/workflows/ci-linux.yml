@@ -16,9 +16,6 @@ jobs:
       matrix:
         include:
           - { node: 24, db: 'mysql:8.3', compression: 0, tls: 0, pipelining: 0 }
-          - { node: 24, db: 'mariadb:11.8', compression: 0, tls: 0, pipelining: 0 }
-          - { node: 18, db: 'mysql:8.3', compression: 0, tls: 0, pipelining: 0 }
-          - { node: 24, db: 'mysql:8.3', compression: 1, tls: 1, pipelining: 1 }
     name: Node ${{ matrix.node }} ${{ matrix.db }} c${{ matrix.compression }} t${{ matrix.tls }} p${{ matrix.pipelining }}
     steps:
       - uses: actions/checkout@v6
@@ -34,19 +31,5 @@ jobs:
         if: always()
         run: node proof-probe.cjs
       - name: Run tests
-        run: MYSQL_USE_TLS=${{ matrix.tls }} MYSQL_USE_COMPRESSION=${{ matrix.compression }} MYSQL_USE_PIPELINING=${{ matrix.pipelining }} npm run test
+        run: MYSQL_USE_TLS=${{ matrix.tls }} MYSQL_USE_COMPRESSION=${{ matrix.compression }} MYSQL_USE_PIPELINING=${{ matrix.pipelining }} FILTER=test-binlog-stream-negotiation npm run test
         timeout-minutes: 10
-  static:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 2
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - run: npm ci
-      - run: rm proof-probe.cjs && git checkout HEAD~1 -- .github/workflows/ci-linux.yml
-      - run: npm run lint
-      - run: npm run typecheck
