@@ -1,0 +1,33 @@
+name: r73-probe
+on:
+  push:
+    branches: ['pc/r73-mysql2-probe']
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: probe ${{ matrix.leg }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {leg: master, ref: 12542e6a}
+          - {leg: head, ref: 0418aef8}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Take lib from the leg
+        env:
+          REF: ${{ matrix.ref }}
+        run: |
+          git checkout "$REF" -- lib index.js promise.js
+          grep -c 'const fail' lib/base/connection.js || true
+      - run: npm ci --ignore-scripts
+      - run: node r73/r73-probe.cjs
